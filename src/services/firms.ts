@@ -1,0 +1,2 @@
+import type {FirmsResponse} from '../types/firms';
+export async function fetchFirms(days:number,signal?:AbortSignal):Promise<FirmsResponse>{const response=await fetch(`/api/firms?days=${days}`,{signal});const payload=await response.json() as FirmsResponse|{error?:string};if(!response.ok)throw new Error('error' in payload&&payload.error?payload.error:`FIRMS request failed (${response.status}).`);if(!('detections' in payload)||!Array.isArray(payload.detections))throw new Error('FIRMS proxy returned an invalid response.');return payload;}

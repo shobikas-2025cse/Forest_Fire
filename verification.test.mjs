@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {observationId,updateVerification,createIncidentFromVerification} from './src/services/verification-core.mjs';
+const detection={latitude:11.4,longitude:76.7,source:'VIIRS_SNPP_NRT',acq_date:'2026-12-18',acq_time:'0430',confidence:'nominal',frp:3.5};
+function row(status='Pending'){return{observationId:observationId(detection),detection,status,notes:'',observer:''}}
+test('verification status changes and timestamp are recorded',()=>{const updated=updateVerification([row()],row().observationId,{status:'Confirmed fire',notes:'Flame seen',observer:'Officer A'});assert.equal(updated[0].status,'Confirmed fire');assert.equal(updated[0].notes,'Flame seen');assert.ok(updated[0].verifiedAt);});
+test('confirmed observation creates incident with coordinates and attribution',()=>{const out=createIncidentFromVerification([row('Confirmed fire')],row().observationId,'FIR-123','2026-12-18T05:00:00Z');assert.equal(out.incident.latitude,detection.latitude);assert.equal(out.incident.longitude,detection.longitude);assert.match(out.incident.description,/VIIRS_SNPP_NRT/);assert.equal(out.verifications[0].incidentId,'FIR-123');});
+test('same observation cannot create a duplicate incident',()=>{const first=createIncidentFromVerification([row('Confirmed fire')],row().observationId,'FIR-123');const second=createIncidentFromVerification(first.verifications,row().observationId,'FIR-456');assert.equal(second.incident,undefined);assert.equal(second.verifications[0].incidentId,'FIR-123');});
+test('verification records persist through LocalStorage functions',async()=>{const values=new Map();globalThis.localStorage={getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,value)};const {loadVerifications,saveVerifications}=await import('./src/services/verification.ts');saveVerifications([row()]);assert.deepEqual(loadVerifications(),[row()]);});

@@ -1,14 +1,252 @@
-import {useMemo,useState} from 'react';import {MapContainer,TileLayer,Marker,Popup} from 'react-leaflet';import L from 'leaflet';import {Activity,Flame,Map as MapIcon,ClipboardList,Plus,Search,ChevronDown,ArrowUpRight,Clock3,MapPin,Menu,X,CheckCircle2} from 'lucide-react';import {ResponsiveContainer,AreaChart,Area,XAxis,Tooltip} from 'recharts';import type {Incident,Severity,Status} from './types';import {loadIncidents,saveIncidents} from './services/storage';
-type Page='Dashboard'|'Fire Monitoring'|'Incidents'|'Report Incident';const nav:{name:Page;icon:typeof Activity}[]=[{name:'Dashboard',icon:Activity},{name:'Fire Monitoring',icon:MapIcon},{name:'Incidents',icon:ClipboardList},{name:'Report Incident',icon:Plus}];const colors:Record<Severity,string>={Low:'#48a878',Medium:'#d4a23f',High:'#e47a38',Critical:'#d64d4d'};const statuses:Status[]=['Pending verification','Active','Resolved'];
-function Pin({severity}:{severity:Severity}){return L.divIcon({className:'',html:`<div style="width:18px;height:18px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${colors[severity]};border:2px solid white;box-shadow:0 2px 8px #142c2280"></div>`,iconSize:[18,18],iconAnchor:[9,18]})}
-export default function App(){const[rows,setRows]=useState<Incident[]>(loadIncidents);const[page,setPage]=useState<Page>('Dashboard');const[selected,setSelected]=useState<Incident|null>(null);const[query,setQuery]=useState('');const[statusFilter,setStatusFilter]=useState('All statuses');const[severityFilter,setSeverityFilter]=useState('All severities');const[menu,setMenu]=useState(false);const[notice,setNotice]=useState('');const active=rows.filter(x=>x.status==='Active').length,resolved=rows.filter(x=>x.status==='Resolved').length,pending=rows.filter(x=>x.status==='Pending verification').length;const filtered=useMemo(()=>rows.filter(i=>(i.id+i.location+i.reporter).toLowerCase().includes(query.toLowerCase())&&(statusFilter==='All statuses'||i.status===statusFilter)&&(severityFilter==='All severities'||i.severity===severityFilter)).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)),[rows,query,statusFilter,severityFilter]);function update(next:Incident[]){setRows(next);saveIncidents(next)}function changeStatus(i:Incident,value:Status){update(rows.map(x=>x.id===i.id?{...x,status:value}:x))}function submit(e:React.FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);const lat=Number(f.get('latitude')),lon=Number(f.get('longitude'));if(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lon)||lon < -180||lon>180){setNotice('Enter valid coordinates within latitude −90 to 90 and longitude −180 to 180.');return}const row:Incident={id:`FIR-${Date.now().toString().slice(-6)}`,location:String(f.get('location')),latitude:lat,longitude:lon,date:String(f.get('date')),severity:String(f.get('severity')) as Severity,status:'Pending verification',description:String(f.get('description')),reporter:String(f.get('reporter'))};update([row,...rows]);setNotice(`${row.id} submitted successfully.`);e.currentTarget.reset();setPage('Incidents')}
-const chart=[{day:'12 Dec',count:1},{day:'13 Dec',count:0},{day:'14 Dec',count:1},{day:'15 Dec',count:1},{day:'16 Dec',count:1},{day:'17 Dec',count:1},{day:'18 Dec',count:rows.length}];
-return <div className="shell"><aside className={menu?'sidebar open':'sidebar'}><div className="brand"><span className="brand-mark"><Flame size={21}/></span><div><b>THE FIRELINE</b><small>OOTY HACKS 2026</small></div><button className="mobile-close" onClick={()=>setMenu(false)}><X/></button></div><div className="nav-label">WORKSPACE</div><nav>{nav.map(n=><button key={n.name} className={page===n.name?'nav-item active':'nav-item'} onClick={()=>{setPage(n.name);setMenu(false)}}><n.icon size={18}/><span>{n.name}</span>{n.name==='Report Incident'&&<Plus size={14} className="nav-plus"/>}</button>)}</nav><div className="sidebar-bottom"><div className="demo-badge"><span/>DEMONSTRATION ENVIRONMENT</div><p>Sample data for prototype use only. Not live fire intelligence.</p><div className="operator"><div className="avatar">FO</div><div><b>Forest Operations</b><small>Nilgiris Division</small></div><ChevronDown size={15}/></div></div></aside><main className="main"><header className="topbar"><button className="mobile-menu" onClick={()=>setMenu(true)}><Menu/></button><div className="breadcrumb">Operations <span>/</span> <b>{page}</b></div><div className="top-right"><span className="live-label"><i/> DEMO DATA</span><div className="top-avatar">FO</div></div></header><section className="content"><div className="page-heading"><div><div className="eyebrow">NILGIRIS DIVISION <span>•</span> 2026 SEASON</div><h1>{page}</h1><p>{page==='Dashboard'?'A clear view of reported fire incidents across the region.':page==='Fire Monitoring'?'Explore demonstration incident locations across the Nilgiris.':page==='Incidents'?'Review reports, verify details and update incident status.':'Share a fire incident report for review by operations.'}</p></div>{page!=='Report Incident'&&<button className="primary" onClick={()=>{setNotice('');setPage('Report Incident')}}><Plus size={17}/> Report incident</button>}</div>
-{page==='Dashboard'&&<><div className="stats"><Stat title="Total incidents" value={rows.length} icon={<Flame/>} note="All reports in the dataset"/><Stat title="Active incidents" value={active} icon={<Activity/>} note="Currently marked active" tone="orange"/><Stat title="Resolved" value={resolved} icon={<CheckCircle2/>} note="Marked as resolved" tone="green"/><Stat title="Pending verification" value={pending} icon={<Clock3/>} note="Awaiting review" tone="amber"/></div><div className="dashboard-grid"><section className="panel trend"><div className="panel-head"><div><h2>Incident activity</h2><p>Reported incidents · demonstration data</p></div><span className="select-pill">Last 7 days <ChevronDown size={14}/></span></div><div className="chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={chart}><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#347755" stopOpacity={.22}/><stop offset="95%" stopColor="#347755" stopOpacity={0}/></linearGradient></defs><XAxis dataKey="day" axisLine={false} tickLine={false} tick={{fontSize:11,fill:'#89958e'}}/><Tooltip/><Area type="monotone" dataKey="count" stroke="#367653" fill="url(#area)" strokeWidth={2.5}/></AreaChart></ResponsiveContainer></div></section><section className="panel severity"><div className="panel-head"><div><h2>Severity overview</h2><p>Current incident distribution</p></div></div>{(['Critical','High','Medium','Low'] as Severity[]).map(s=><div className="severity-row" key={s}><span className="severity-dot" style={{background:colors[s]}}/><span>{s}</span><div className="bar"><i style={{width:`${rows.length?Math.max(6,rows.filter(x=>x.severity===s).length/rows.length*100):0}%`,background:colors[s]}}/></div><b>{rows.filter(x=>x.severity===s).length}</b></div>)}</section></div><section className="panel recent"><div className="panel-head"><div><h2>Recent incidents</h2><p>Latest reports across the region</p></div><button className="text-button" onClick={()=>setPage('Incidents')}>View all incidents <ArrowUpRight size={15}/></button></div><IncidentTable rows={rows.slice().sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)).slice(0,5)} onSelect={setSelected}/></section></>}
-{page==='Fire Monitoring'&&<section className="panel map-panel"><div className="map-head"><div><h2>Nilgiris incident map</h2><p>Markers show demonstration reports only; no live fire data.</p></div><div className="legend">{(['Critical','High','Medium','Low'] as Severity[]).map(s=><span key={s}><i style={{background:colors[s]}}/>{s}</span>)}</div></div><MapContainer center={[11.4,76.72]} zoom={10} scrollWheelZoom className="map"><TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/>{rows.map(i=><Marker key={i.id} position={[i.latitude,i.longitude]} icon={Pin({severity:i.severity})}><Popup><b>{i.id} · {i.location}</b><br/>{i.severity} · {i.status}<br/>{i.description}<br/><button className="popup-link" onClick={()=>setSelected(i)}>View details</button></Popup></Marker>)}</MapContainer><div className="map-foot"><MapPin size={15}/> {rows.length} demonstration reports <span>·</span> Select a marker to view details</div></section>}
-{page==='Incidents'&&<section className="panel incident-panel"><div className="filters"><label className="search"><Search size={17}/><input placeholder="Search ID, location or reporter…" value={query} onChange={e=>setQuery(e.target.value)}/></label><select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option>All statuses</option>{statuses.map(s=><option key={s}>{s}</option>)}</select><select value={severityFilter} onChange={e=>setSeverityFilter(e.target.value)}><option>All severities</option>{(['Critical','High','Medium','Low'] as Severity[]).map(s=><option key={s}>{s}</option>)}</select><span className="result-count">{filtered.length} incidents</span></div><IncidentTable rows={filtered} onSelect={setSelected} onStatus={changeStatus}/>{!filtered.length&&<div className="empty"><Search size={26}/><b>No incidents found</b><span>Try changing your search or filters.</span></div>}</section>}
-{page==='Report Incident'&&<section className="panel form-panel"><div className="form-intro"><div className="form-icon"><Flame/></div><div><h2>Incident details</h2><p>Submit a report to add it to the demonstration dataset. New reports begin pending verification.</p></div></div>{notice&&<div className={notice.includes('successfully')?'notice success':'notice'}>{notice}</div>}<form onSubmit={submit}><div className="form-grid"><Field label="Location name" name="location" placeholder="e.g. Doddabetta Peak" required/><Field label="Reporter name" name="reporter" placeholder="Your name or team" required/><Field label="Latitude" name="latitude" type="number" placeholder="11.4002" step="any" required/><Field label="Longitude" name="longitude" type="number" placeholder="76.7350" step="any" required/><Field label="Incident date and time" name="date" type="datetime-local" required/><label className="field"><span>Severity</span><select name="severity" required><option value="">Select severity</option>{(['Low','Medium','High','Critical'] as Severity[]).map(s=><option key={s}>{s}</option>)}</select></label><label className="field full"><span>Description</span><textarea name="description" placeholder="Describe what was observed…" rows={4} required/></label></div><div className="form-actions"><span>All fields are required.</span><button className="primary" type="submit"><Plus size={16}/> Submit report</button></div></form></section>}
-</section></main>{selected&&<div className="modal-backdrop" onClick={()=>setSelected(null)}><section className="detail-modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setSelected(null)}><X/></button><div className="eyebrow">INCIDENT DETAIL <span>•</span> {selected.id}</div><h2>{selected.location}</h2><p className="detail-desc">{selected.description}</p><div className="detail-grid"><div><small>Severity</small><b><i className="severity-dot" style={{background:colors[selected.severity]}}/>{selected.severity}</b></div><div><small>Status</small><b>{selected.status}</b></div><div><small>Reported</small><b>{new Date(selected.date).toLocaleString()}</b></div><div><small>Reporter</small><b>{selected.reporter}</b></div><div><small>Coordinates</small><b>{selected.latitude.toFixed(4)}, {selected.longitude.toFixed(4)}</b></div></div><label className="field"><span>Update status</span><select value={selected.status} onChange={e=>{const s=e.target.value as Status;changeStatus(selected,s);setSelected({...selected,status:s})}}>{statuses.map(s=><option key={s}>{s}</option>)}</select></label><button className="secondary wide" onClick={()=>{setPage('Fire Monitoring');setSelected(null)}}><MapIcon size={16}/> View on map</button></section></div>}</div>}
-function Stat({title,value,icon,note,tone='forest'}:{title:string;value:number;icon:React.ReactNode;note:string;tone?:string}){return <article className="stat"><div className="stat-top"><span>{title}</span><i className={`stat-icon ${tone}`}>{icon}</i></div><strong>{value.toString().padStart(2,'0')}</strong><small>{note}</small></article>}
-function Field({label,name,placeholder,type='text',step,required}:{label:string;name:string;placeholder?:string;type?:string;step?:string;required?:boolean}){return <label className="field"><span>{label}</span><input name={name} type={type} placeholder={placeholder} step={step} required={required}/></label>}
-function IncidentTable({rows,onSelect,onStatus}:{rows:Incident[];onSelect:(i:Incident)=>void;onStatus?:(i:Incident,s:Status)=>void}){return <div className="table-wrap"><table><thead><tr><th>INCIDENT</th><th>LOCATION</th><th>REPORTED</th><th>SEVERITY</th><th>STATUS</th><th/></tr></thead><tbody>{rows.map(i=><tr key={i.id} onClick={()=>onSelect(i)}><td><b className="incident-id">{i.id}</b><small>{i.reporter}</small></td><td><span className="location-cell"><MapPin size={14}/>{i.location}</span></td><td>{new Date(i.date).toLocaleDateString('en-IN',{day:'2-digit',month:'short'})}<small>{new Date(i.date).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}</small></td><td><span className="severity-cell"><i className="severity-dot" style={{background:colors[i.severity]}}/>{i.severity}</span></td><td onClick={e=>e.stopPropagation()}>{onStatus?<select className="status-select" value={i.status} onChange={e=>onStatus(i,e.target.value as Status)}>{statuses.map(s=><option key={s}>{s}</option>)}</select>:<span className={`status-badge ${i.status==='Active'?'is-active':i.status==='Resolved'?'is-resolved':'is-pending'}`}><i/>{i.status}</span>}</td><td><button className="row-open" onClick={()=>onSelect(i)}><ArrowUpRight size={16}/></button></td></tr>)}</tbody></table>{!rows.length&&<div className="empty"><ClipboardList size={26}/><b>No incidents to show</b></div>}</div>}
+import { useMemo, useState } from 'react';
+import { Menu, Plus } from 'lucide-react';
+import { DashboardView } from './components/DashboardView';
+import { FireMonitoringView } from './components/FireMonitoringView';
+import { IncidentDetailModal } from './components/IncidentDetailModal';
+import { IncidentsView } from './components/IncidentsView';
+import { ReportIncidentView } from './components/ReportIncidentView';
+import { Sidebar } from './components/Sidebar';
+import { loadIncidents, saveIncidents } from './services/storage';
+import type { Incident, Severity, Status } from './types';
+import type { FirmsResponse } from './types/firms';
+import type { FirmsDetection, SatelliteVerification, VerificationStatus } from './types/firms';
+import { SatelliteVerificationView } from './components/SatelliteVerificationView';
+import { createIncidentFromVerification, loadVerifications, saveVerifications, syncObservations, updateVerification } from './services/verification';
+import type { Page } from './utils/incidents';
+
+const PAGE_DESCRIPTIONS: Record<Page, string> = {
+  Dashboard:
+    'Operational summary of demonstration fire incident reports, severity breakdown, and recent activity.',
+  'Fire Monitoring':
+    'Interactive spatial monitoring across the Nilgiris sector. Select any marker to inspect or triage.',
+  Incidents:
+    'Search, filter, sort, and update verification status across logged forest fire reports.',
+  'Report Incident':
+    'Log a new fire observation into the local demonstration dataset for operations review.',
+  'Satellite Verification': 'Review current NASA observations and record field verification.',
+};
+
+export default function App() {
+  const [rows, setRows] = useState<Incident[]>(loadIncidents);
+  const [page, setPage] = useState<Page>('Dashboard');
+  const [selected, setSelected] = useState<Incident | null>(null);
+  const [focusedMapId, setFocusedMapId] = useState<string | null>(null);
+  const [focusedObservation,setFocusedObservation]=useState<[number,number]|null>(null);
+  const [firmsData, setFirmsData] = useState<FirmsResponse | null>(null);
+  const [verificationRecords,setVerificationRecords]=useState<SatelliteVerification[]>(loadVerifications);
+
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('All statuses');
+  const [severityFilter, setSeverityFilter] = useState('All severities');
+
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [submissionBanner, setSubmissionBanner] = useState('');
+
+  const counts = useMemo(() => {
+    const active = rows.filter((x) => x.status === 'Active').length;
+    const pending = rows.filter((x) => x.status === 'Pending verification').length;
+    return { active, pending, total: rows.length };
+  }, [rows]);
+
+  function persist(next: Incident[]) {
+    setRows(next);
+    saveIncidents(next);
+  }
+
+  function handleStatusChange(target: Incident, nextStatus: Status) {
+    const updated = rows.map((item) =>
+      item.id === target.id ? { ...item, status: nextStatus } : item
+    );
+    persist(updated);
+    if (selected?.id === target.id) {
+      setSelected({ ...selected, status: nextStatus });
+    }
+  }
+
+  function handleSubmitIncident(newIncident: Incident) {
+    persist([newIncident, ...rows]);
+    setFocusedMapId(newIncident.id);
+    setStatusFilter('All statuses');
+    setSeverityFilter('All severities');
+    setQuery('');
+    setSubmissionBanner(
+      `${newIncident.id} (${newIncident.location}) logged as Pending verification and saved to LocalStorage.`
+    );
+    setPage('Incidents');
+  }
+
+  function handleFilterAndOpenIncidents(
+    nextStatus: Status | 'All statuses' = 'All statuses',
+    nextSeverity: Severity | 'All severities' = 'All severities'
+  ) {
+    setStatusFilter(nextStatus);
+    setSeverityFilter(nextSeverity);
+    setPage('Incidents');
+  }
+
+  function handleViewOnMap(incident: Incident) {
+    setFocusedMapId(incident.id);
+    setSelected(null);
+    setPage('Fire Monitoring');
+  }
+  function handleFirmsData(data:FirmsResponse){setFirmsData(data);setVerificationRecords(current=>{const next=syncObservations(current,data.detections);saveVerifications(next);return next;});}
+  function handleVerification(row:SatelliteVerification){const next=updateVerification(verificationRecords,row.observationId,{status:row.status as VerificationStatus,notes:row.notes,observer:row.observer,observedSeverity:row.observedSeverity});const withTimestamp=next.map(v=>v.observationId===row.observationId?{...v,verifiedAt:row.verifiedAt}:v);setVerificationRecords(withTimestamp);saveVerifications(withTimestamp);}
+  function handleCreateFromObservation(id:string){const created=createIncidentFromVerification(verificationRecords,id,`FIR-${Date.now().toString().slice(-8)}`);if(!created.incident)return;const nextRows=[created.incident,...rows];persist(nextRows);setVerificationRecords(created.verifications);saveVerifications(created.verifications);setSubmissionBanner(`Incident ${created.incident.id} created from NASA observation ${id}.`);setPage('Incidents');}
+  function handleLocateObservation(d:FirmsDetection){setFocusedObservation([d.latitude,d.longitude]);setFocusedMapId(null);setPage('Fire Monitoring');}
+
+  return (
+    <div className="min-h-screen bg-[#f4f6f4] text-[#1c2d23]">
+      <Sidebar
+        page={page}
+        onNavigate={(nextPage) => {
+          setPage(nextPage);
+          if (nextPage !== 'Incidents') {
+            setSubmissionBanner('');
+          }
+        }}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+        activeCount={counts.active}
+        pendingCount={counts.pending}
+        totalCount={counts.total}
+      />
+
+      <div className="min-h-screen md:pl-[264px]">
+        {/* Top Utility Bar */}
+        <header className="sticky top-0 z-[300] flex h-14 items-center justify-between gap-4 border-b border-[#e1e7e2] bg-white/95 px-4 backdrop-blur-sm sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="rounded-lg border border-[#e1e7e2] bg-white p-1.5 text-[#304237] hover:bg-[#f2f6f3] md:hidden"
+              aria-label="Open navigation menu"
+            >
+              <Menu size={18} />
+            </button>
+
+            <div className="flex items-center gap-2 text-xs text-[#738278]">
+              <span>Operations</span>
+              <span className="text-[#c5cec7]">/</span>
+              <span className="font-semibold text-[#1e3226]">{page}</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {counts.active > 0 && (
+              <button
+                type="button"
+                onClick={() => handleFilterAndOpenIncidents('Active', 'All severities')}
+                className="hidden items-center gap-1.5 rounded-full border border-[#f2cdc0] bg-[#fdf2ee] px-2.5 py-1 text-[11px] font-semibold text-[#ab4924] transition-colors hover:bg-[#fbe8e1] sm:inline-flex"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-[#d25d32]" />
+                {counts.active} active
+              </button>
+            )}
+
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-amber-800">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+              Demo Data
+            </span>
+
+            <div
+              className="grid h-8 w-8 place-items-center rounded-full bg-[#e6efe9] text-[11px] font-bold text-[#28583b] ring-1 ring-[#d1e0d6]"
+              title="Forest Operations · Nilgiris Division"
+            >
+              FO
+            </div>
+          </div>
+        </header>
+
+        {/* Main Page Content */}
+        <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[#66776c]">
+                <span>NILGIRIS DIVISION</span>
+                <span className="text-[#c59b3c]">•</span>
+                <span>2026 FIRE SEASON</span>
+              </div>
+              <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#16291e] sm:text-[26px]">
+                {page}
+              </h1>
+              <p className="mt-1 max-w-2xl text-xs text-[#69786e] sm:text-[13px]">
+                {PAGE_DESCRIPTIONS[page]}
+              </p>
+            </div>
+
+            {page !== 'Report Incident' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSubmissionBanner('');
+                  setPage('Report Incident');
+                }}
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#28583b] px-4 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#1f472f]"
+              >
+                <Plus size={16} />
+                Report incident
+              </button>
+            )}
+          </div>
+
+          {page === 'Dashboard' && (
+            <DashboardView
+              rows={rows}
+              satelliteCount={firmsData?.detections.length ?? null}
+              verificationRecords={verificationRecords}
+              onSelectIncident={setSelected}
+              onNavigate={setPage}
+              onFilterIncidents={handleFilterAndOpenIncidents}
+            />
+          )}
+
+          {page === 'Fire Monitoring' && (
+            <FireMonitoringView
+              rows={rows}
+              focusedId={focusedMapId}
+              onFocusIncident={setFocusedMapId}
+              onOpenModal={setSelected}
+              onStatusChange={handleStatusChange}
+              firmsData={firmsData}
+              onFirmsData={handleFirmsData}
+              focusedObservation={focusedObservation}
+            />
+          )}
+
+          {page === 'Incidents' && (
+            <IncidentsView
+              rows={rows}
+              query={query}
+              onQueryChange={setQuery}
+              statusFilter={statusFilter}
+              onStatusFilterChange={setStatusFilter}
+              severityFilter={severityFilter}
+              onSeverityFilterChange={setSeverityFilter}
+              onSelectIncident={setSelected}
+              onLocateOnMap={handleViewOnMap}
+              onStatusChange={handleStatusChange}
+              submissionBanner={submissionBanner}
+              onDismissBanner={() => setSubmissionBanner('')}
+            />
+          )}
+
+          {page==='Satellite Verification'&&<SatelliteVerificationView detections={firmsData?.detections??[]} records={verificationRecords} onSave={handleVerification} onCreateIncident={handleCreateFromObservation} onLocate={handleLocateObservation}/>}
+
+          {page === 'Report Incident' && (
+            <ReportIncidentView
+              onSubmitIncident={handleSubmitIncident}
+              onCancel={() => setPage('Dashboard')}
+            />
+          )}
+        </main>
+      </div>
+
+      <IncidentDetailModal
+        incident={selected}
+        onClose={() => setSelected(null)}
+        onStatusChange={handleStatusChange}
+        onViewOnMap={handleViewOnMap}
+      />
+    </div>
+  );
+}
