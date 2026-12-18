@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import L from 'leaflet';
-import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
+import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import {
   Check,
   Compass,
@@ -39,9 +39,12 @@ interface FireMonitoringViewProps {
   firmsData: FirmsResponse | null;
   onFirmsData: (data: FirmsResponse) => void;
   focusedObservation: [number,number] | null;
+  environmentPickMode: boolean;
+  onEnvironmentLocation: (location:[number,number])=>void;
 }
 
 function createSatelliteIcon(): L.DivIcon { return L.divIcon({className:'',html:'<span class="firms-hotspot-marker"></span>',iconSize:[18,18],iconAnchor:[9,9]}); }
+function EnvironmentMapPicker({enabled,onPick}:{enabled:boolean;onPick:(location:[number,number])=>void}){useMapEvents({click(event){if(enabled)onPick([event.latlng.lat,event.latlng.lng]);}});return null;}
 function SatelliteDetails({detection:d}:{detection:FirmsDetection}) { const fields:[string,string|number|undefined][]=[['Latitude',d.latitude],['Longitude',d.longitude],['Acquisition date',d.acq_date],['Acquisition time',d.acq_time],['Satellite',d.satellite],['Instrument',d.instrument],['Confidence',d.confidence],['Brightness temperature (T4)',d.bright_ti4],['Brightness temperature (T5)',d.bright_ti5],['Fire radiative power (MW)',d.frp]];return <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">{fields.filter(([,v])=>v!==undefined).map(([k,v])=><div key={k}><dt className="text-[9px] text-[#78837d]">{k}</dt><dd className="m-0 font-medium">{v}</dd></div>)}</dl>; }
 
 type BaseMapLayer = 'standard' | 'topo' | 'light';
@@ -160,6 +163,8 @@ export function FireMonitoringView({
   firmsData,
   onFirmsData,
   focusedObservation,
+  environmentPickMode,
+  onEnvironmentLocation,
 }: FireMonitoringViewProps) {
   const [baseLayer, setBaseLayer] = useState<BaseMapLayer>('standard');
   const [statusFilter, setStatusFilter] = useState<Status | 'All'>('All');
@@ -281,6 +286,8 @@ export function FireMonitoringView({
 
       <section className="flex flex-wrap items-center gap-3 rounded-xl border border-[#f0d8ce] bg-[#fffaf8] px-4 py-3 shadow-sm"><div className="mr-auto"><div className="flex items-center gap-2 text-xs font-bold text-[#813e2d]"><Satellite size={15}/>NASA FIRMS satellite-observed hotspots</div><p className="mt-1 text-[10px] text-[#806a62]">Thermal anomalies only; not confirmed forest fires.</p></div><label className="text-[10px]">Source <select value={satelliteSource} onChange={e=>setSatelliteSource(e.target.value)} className="rounded border p-1.5"><option>All sources</option><option>VIIRS_SNPP_NRT</option><option>VIIRS_NOAA20_NRT</option><option>VIIRS_NOAA21_NRT</option></select></label><label className="text-[10px]">Period <select value={days} onChange={e=>setDays(Number(e.target.value))} className="rounded border p-1.5">{[1,2,3,4,5].map(d=><option key={d} value={d}>{d} day{d>1?'s':''}</option>)}</select></label><button onClick={()=>void refreshFirms()} disabled={loading} className="inline-flex items-center gap-1 rounded-md bg-[#8b422e] px-2.5 py-2 text-[10px] text-white disabled:opacity-60"><RefreshCw size={12} className={loading?'animate-spin':''}/>{loading?'Retrieving…':'Refresh'}</button><button role="switch" aria-checked={satelliteEnabled} onClick={()=>setSatelliteEnabled(v=>!v)} className="rounded-full bg-[#8b422e] px-2.5 py-1.5 text-[10px] text-white">{satelliteEnabled?'Layer on':'Layer off'}</button><div className="w-full text-[10px] text-[#806a62]">{fetchError?<span className="text-red-700">{fetchError}{firmsData?' · showing previous successful retrieval':''}</span>:firmsData?`${visibleDetections.length} detections retrieved · Last successful retrieval ${lastSuccess?new Date(lastSuccess).toLocaleString():new Date(firmsData.retrievedAt).toLocaleString()}`:'No observations retrieved yet.'}</div></section>
 
+      {environmentPickMode&&<div role="status" className="rounded-lg border border-[#bfd4c4] bg-[#edf5ef] px-4 py-3 text-xs font-medium text-[#31543b]">Environmental location selection is active. Click a point on the map to inspect its available conditions.</div>}
+
       {/* Main Spatial Workspace: Central Map + Docked Incident Information Panel */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_360px]">
         {/* Central Interactive Leaflet Map */}
@@ -334,6 +341,7 @@ export function FireMonitoringView({
                 attribution={layerConfig.attribution}
                 url={layerConfig.url}
               />
+              <EnvironmentMapPicker enabled={environmentPickMode} onPick={onEnvironmentLocation}/>
               <MapViewportController
                 focusedIncident={focusedIncident}
                 fitTrigger={fitTrigger}

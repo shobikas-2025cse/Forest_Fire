@@ -1,0 +1,6 @@
+const EARTH_MEAN_RADIUS_METERS=6371008.8;
+const radians=degrees=>degrees*Math.PI/180;
+
+export function validateWgs84(latitude,longitude){if(!Number.isFinite(latitude)||latitude < -90||latitude>90||!Number.isFinite(longitude)||longitude < -180||longitude>180)throw new Error('Coordinates must be valid WGS84 latitude and longitude.');}
+export function haversineMeters(lat1,lon1,lat2,lon2){validateWgs84(lat1,lon1);validateWgs84(lat2,lon2);const dLat=radians(lat2-lat1),dLon=radians(lon2-lon1);const a=Math.sin(dLat/2)**2+Math.cos(radians(lat1))*Math.cos(radians(lat2))*Math.sin(dLon/2)**2;return 2*EARTH_MEAN_RADIUS_METERS*Math.asin(Math.sqrt(Math.min(1,a)));}
+export function localEastNorthMeters(origin,target){validateWgs84(origin.latitude,origin.longitude);validateWgs84(target.latitude,target.longitude);const distance=haversineMeters(origin.latitude,origin.longitude,target.latitude,target.longitude);if(distance===0)return{eastMeters:0,northMeters:0,distanceMeters:0};const lat1=radians(origin.latitude),lat2=radians(target.latitude),dLon=radians(target.longitude-origin.longitude);const bearing=Math.atan2(Math.sin(dLon)*Math.cos(lat2),Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLon));return{eastMeters:distance*Math.sin(bearing),northMeters:distance*Math.cos(bearing),distanceMeters:distance};}

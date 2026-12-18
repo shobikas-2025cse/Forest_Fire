@@ -1,7 +1,7 @@
 import { demoIncidents } from '../data/incidents';
 import type { Incident, Severity, Status } from '../types';
 
-export type Page = 'Dashboard' | 'Fire Monitoring' | 'Incidents' | 'Report Incident' | 'Satellite Verification';
+export type Page = 'Dashboard' | 'Fire Monitoring' | 'Incidents' | 'Report Incident' | 'Satellite Verification' | 'Environmental Intelligence';
 
 export const SEVERITY_ORDER: Severity[] = ['Critical', 'High', 'Medium', 'Low'];
 export const STATUS_OPTIONS: Status[] = ['Pending verification', 'Active', 'Resolved'];

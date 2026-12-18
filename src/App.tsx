@@ -13,6 +13,8 @@ import type { FirmsDetection, SatelliteVerification, VerificationStatus } from '
 import { SatelliteVerificationView } from './components/SatelliteVerificationView';
 import { createIncidentFromVerification, loadVerifications, saveVerifications, syncObservations, updateVerification } from './services/verification';
 import type { Page } from './utils/incidents';
+import { EnvironmentalIntelligenceView } from './components/EnvironmentalIntelligenceView';
+import type { EnvironmentalLocation } from './types/environmental';
 
 const PAGE_DESCRIPTIONS: Record<Page, string> = {
   Dashboard:
@@ -24,6 +26,7 @@ const PAGE_DESCRIPTIONS: Record<Page, string> = {
   'Report Incident':
     'Log a new fire observation into the local demonstration dataset for operations review.',
   'Satellite Verification': 'Review current NASA observations and record field verification.',
+  'Environmental Intelligence': 'Inspect available environmental context for a selected location.',
 };
 
 export default function App() {
@@ -32,6 +35,8 @@ export default function App() {
   const [selected, setSelected] = useState<Incident | null>(null);
   const [focusedMapId, setFocusedMapId] = useState<string | null>(null);
   const [focusedObservation,setFocusedObservation]=useState<[number,number]|null>(null);
+  const [environmentLocation,setEnvironmentLocation]=useState<EnvironmentalLocation>({latitude:11.38,longitude:76.68,label:'Nilgiris reference location'});
+  const [environmentPickMode,setEnvironmentPickMode]=useState(false);
   const [firmsData, setFirmsData] = useState<FirmsResponse | null>(null);
   const [verificationRecords,setVerificationRecords]=useState<SatelliteVerification[]>(loadVerifications);
 
@@ -210,6 +215,8 @@ export default function App() {
               firmsData={firmsData}
               onFirmsData={handleFirmsData}
               focusedObservation={focusedObservation}
+              environmentPickMode={environmentPickMode}
+              onEnvironmentLocation={(coords)=>{setEnvironmentLocation({latitude:coords[0],longitude:coords[1],label:'Selected map location'});setEnvironmentPickMode(false);setPage('Environmental Intelligence');}}
             />
           )}
 
@@ -231,6 +238,8 @@ export default function App() {
           )}
 
           {page==='Satellite Verification'&&<SatelliteVerificationView detections={firmsData?.detections??[]} records={verificationRecords} onSave={handleVerification} onCreateIncident={handleCreateFromObservation} onLocate={handleLocateObservation}/>}
+
+          {page==='Environmental Intelligence'&&<EnvironmentalIntelligenceView location={environmentLocation} onPickOnMap={()=>{setEnvironmentPickMode(true);setPage('Fire Monitoring');}}/>}
 
           {page === 'Report Incident' && (
             <ReportIncidentView

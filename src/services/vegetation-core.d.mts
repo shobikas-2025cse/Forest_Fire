@@ -1,0 +1,13 @@
+import type {VegetationIndexName,VegetationObservation} from '../types/environmental';
+export const HLS_SCALE_FACTOR:number;
+export const HLS_OFFSET:number;
+export const HLS_FILL_VALUE:number;
+export const HLS_VALID_RAW_MIN:number;
+export const HLS_VALID_RAW_MAX:number;
+export const HLS_CLOUD_MASK:number;
+export function validateVegetationCoordinates(latitude:number,longitude:number):void;
+export function parseHlsFeature(feature:any):any;
+export function parseHlsIndex(rawValue:number,options?:{scaleFactor?:number;offset?:number}):number|null;
+export function parseHlsFmask(rawValue:number):{valid:boolean;status:string;details:string};
+export function validateAssetHref(href:string):string;
+export function makeVegetationObservation(args:{feature:any;index:VegetationIndexName;value:number;latitude:number;longitude:number;retrievedAt:string;quality:{status:string;details:string}}):VegetationObservation;

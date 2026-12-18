@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { createVegetationHandler } from './vegetation-server.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 export function parseEnv(text) {
@@ -20,6 +21,8 @@ if (existsSync(envPath)) {
 }
 
 export const SOURCES = ['VIIRS_SNPP_NRT', 'VIIRS_NOAA20_NRT', 'VIIRS_NOAA21_NRT'];
+let terrainLastRequestAt=0;let terrainCallsToday=0;let terrainCallDay=new Date().toISOString().slice(0,10);let terrainPace=Promise.resolve();
+async function paceTerrainRequest(){const prior=terrainPace;let release;terrainPace=new Promise(resolve=>release=resolve);await prior;const today=new Date().toISOString().slice(0,10);if(today!==terrainCallDay){terrainCallDay=today;terrainCallsToday=0;}if(terrainCallsToday>=1000){release();const error=new Error('Open Topo Data daily request limit reached (1000/day).');error.status=429;throw error;}const delay=Math.max(0,1000-(Date.now()-terrainLastRequestAt));if(delay)await new Promise(resolve=>setTimeout(resolve,delay));terrainLastRequestAt=Date.now();terrainCallsToday++;release();}
 export function parseCsv(text, source, contentType = 'text/csv') {
   const trimmed=text.replace(/^\uFEFF/,'').trim();
   if (!trimmed) return [];
@@ -41,8 +44,11 @@ export function parseCsv(text, source, contentType = 'text/csv') {
 }
 
 export function createHandler({fetchImpl=fetch, env=process.env, logger=console}={}) {
+  const vegetationHandler=createVegetationHandler({fetchImpl,env,logger});
   return async (req,res)=>{
     res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store');
+    if(req.method==='GET'&&req.url?.startsWith('/api/vegetation')){await vegetationHandler(req,res);return;}
+    if(req.method==='GET'&&req.url?.startsWith('/api/terrain')){try{const locations=new URL(req.url,'http://localhost').searchParams.get('locations')||'';const points=locations.split('|');if(points.length!==9||points.some(point=>{const [lat,lon]=point.split(',').map(Number);return !Number.isFinite(lat)||!Number.isFinite(lon)||lat < -90||lat>90||lon < -180||lon>180;})){res.writeHead(400);res.end(JSON.stringify({error:'Terrain proxy requires nine valid latitude,longitude samples.'}));return;}await paceTerrainRequest();const upstream=new URL('https://api.opentopodata.org/v1/srtm30m');upstream.searchParams.set('locations',locations);const response=await fetch(upstream,{signal:AbortSignal.timeout(20000)});const body=await response.text();if(!response.ok){res.writeHead(response.status);res.end(JSON.stringify({error:response.status===429?'Open Topo Data rate limit reached.':`Open Topo Data returned HTTP ${response.status}.`}));return;}res.writeHead(200);res.end(body);}catch(error){res.writeHead(error.status||502);res.end(JSON.stringify({error:error.message||'Open Topo Data request failed.'}));}return;}
     if(req.method!=='GET'||!req.url?.startsWith('/api/firms')){res.writeHead(404);res.end(JSON.stringify({error:'Not found'}));return;}
     const key=env.NASA_FIRMS_MAP_KEY;
     if(!key){res.writeHead(503);res.end(JSON.stringify({error:'NASA FIRMS MAP_KEY is not configured. Copy .env.example to .env and add your key.'}));return;}

@@ -6,6 +6,7 @@ import {
   Plus,
   ShieldCheck,
   Satellite,
+  CloudRain,
   X,
 } from 'lucide-react';
 import type { Page } from '../utils/incidents';
@@ -25,6 +26,7 @@ const NAV_ITEMS: { name: Page; label: string; icon: typeof Activity; description
   { name: 'Fire Monitoring', label: 'Fire Monitoring', icon: MapIcon, description: 'Spatial GIS view' },
   { name: 'Incidents', label: 'Incidents', icon: ClipboardList, description: 'Log & triage' },
   { name: 'Satellite Verification', label: 'Satellite Verification', icon: Satellite, description: 'Field confirmation queue' },
+  { name: 'Environmental Intelligence', label: 'Environmental Intelligence', icon: CloudRain, description: 'Weather & terrain context' },
   { name: 'Report Incident', label: 'Report Incident', icon: Plus, description: 'Submit field report' },
 ];
 
