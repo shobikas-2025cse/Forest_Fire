@@ -1,0 +1,1 @@
+import type {Incident} from '../types';import {demoIncidents} from '../data/incidents';const KEY='fireline-incidents-v1';export function loadIncidents():Incident[]{try{const raw=localStorage.getItem(KEY);return raw?JSON.parse(raw) as Incident[]:demoIncidents}catch{return demoIncidents}}export function saveIncidents(rows:Incident[]){localStorage.setItem(KEY,JSON.stringify(rows))}

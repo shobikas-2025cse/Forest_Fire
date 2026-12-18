@@ -1,0 +1,1 @@
+export type Severity='Low'|'Medium'|'High'|'Critical';export type Status='Pending verification'|'Active'|'Resolved';export interface Incident{id:string;location:string;latitude:number;longitude:number;date:string;severity:Severity;status:Status;description:string;reporter:string}
